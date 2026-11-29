@@ -5,9 +5,8 @@ import argparse
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 from . import __version__
+from .io import read_batches, specs_from_table
 from .report import analyse, load_specs, results_json, to_html, to_markdown
 
 
@@ -17,8 +16,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="command", required=True)
 
     a = sub.add_parser("analyze", help="Analyse batch results and write an APQR statistical report.")
-    a.add_argument("data", help="CSV file: one row per batch, one column per parameter.")
-    a.add_argument("--spec", required=True, help="JSON file with specification limits per parameter.")
+    a.add_argument("data", help="CSV or Excel file: one row per batch, one column per parameter.")
+    a.add_argument("--spec", help="JSON file with specification limits (not needed if the Excel file has a Specs sheet).")
     a.add_argument("--out", default="apqr_report", help="Output folder (default: apqr_report).")
     a.add_argument("--batch-col", default="batch", help="Name of the batch-number column (default: batch).")
     a.add_argument("--product", default="", help="Product name for the report title.")
@@ -30,8 +29,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "analyze":
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
-        df = pd.read_csv(args.data)
-        specs = load_specs(args.spec)
+        df, specs_table = read_batches(args.data)
+        if args.spec:
+            specs = load_specs(args.spec)
+        elif specs_table is not None:
+            specs = specs_from_table(specs_table)
+        else:
+            p.error("--spec is required unless the Excel file has a 'Specs' sheet.")
         results = analyse(df, specs, batch_col=args.batch_col,
                           charts_dir=None if args.no_charts else out / "charts")
         md = to_markdown(results, product=args.product, period=args.period)
