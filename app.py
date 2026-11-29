@@ -82,7 +82,9 @@ period = c2.text_input("Review period (optional)", placeholder="Jan–Dec 2026")
 
 # ---- Step 3: analyse -----------------------------------------------------------------------
 st.header("3. Analyse")
-if not st.button("▶️ Analyse", type="primary"):
+if st.button("▶️ Analyse", type="primary"):
+    st.session_state["analysed"] = True
+if not st.session_state.get("analysed"):
     st.stop()
 
 try:
